@@ -1,0 +1,1031 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SQS Audit Planner</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Serif+Display&display=swap" rel="stylesheet">
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+<style>
+  :root {
+    --sky: #0288D1;
+    --sky-light: #87CEEB;
+    --sky-dark: #01579B;
+    --accent: #FF8C42;
+    --accent-light: #FFD166;
+    --bg: #F7F9FC;
+    --surface: #FFFFFF;
+    --surface2: #EEF3F8;
+    --border: #DDE4EE;
+    --text: #1A2332;
+    --text2: #4A5568;
+    --text3: #8A9BB0;
+    --green: #2E7D32;
+    --green-bg: #E8F5E9;
+    --amber: #E65100;
+    --amber-bg: #FFF3E0;
+    --red: #C62828;
+    --red-bg: #FFEBEE;
+    --blue: #1565C0;
+    --blue-bg: #E3F2FD;
+    --radius: 10px;
+    --radius-lg: 14px;
+    --shadow: 0 1px 3px rgba(0,0,0,0.06), 0 1px 2px rgba(0,0,0,0.04);
+    --shadow-md: 0 4px 12px rgba(0,0,0,0.08);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'DM Sans', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+  /* HEADER */
+  .app-header {
+    background: linear-gradient(135deg, var(--sky-dark) 0%, var(--sky) 60%, #29B6F6 100%);
+    padding: 0 20px;
+    position: sticky; top: 0; z-index: 100;
+    box-shadow: 0 2px 8px rgba(1,87,155,0.25);
+  }
+  .header-inner { max-width: 1100px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; height: 56px; }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .brand-icon { width: 32px; height: 32px; background: rgba(255,255,255,0.2); border-radius: 8px; display: flex; align-items: center; justify-content: center; }
+  .brand-icon svg { width: 18px; height: 18px; fill: white; }
+  .brand-name { font-family: 'DM Serif Display', serif; font-size: 18px; color: white; letter-spacing: 0.02em; }
+  .brand-sub { font-size: 11px; color: rgba(255,255,255,0.7); letter-spacing: 0.06em; text-transform: uppercase; }
+
+  /* TABS */
+  .tabs { display: flex; gap: 2px; }
+  .tab { padding: 8px 16px; font-size: 13px; font-weight: 500; color: rgba(255,255,255,0.75); background: none; border: none; cursor: pointer; border-radius: 6px; transition: all 0.15s; white-space: nowrap; }
+  .tab:hover { color: white; background: rgba(255,255,255,0.12); }
+  .tab.active { color: white; background: rgba(255,255,255,0.22); }
+  .tab-dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--accent-light); margin-left: 5px; vertical-align: middle; }
+
+  /* MAIN */
+  .main { max-width: 1100px; margin: 0 auto; padding: 24px 20px; }
+
+  /* METRIC CARDS */
+  .metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 24px; }
+  .metric-card { background: var(--surface); border-radius: var(--radius-lg); border: 1px solid var(--border); padding: 16px 20px; box-shadow: var(--shadow); }
+  .metric-label { font-size: 12px; color: var(--text3); font-weight: 500; letter-spacing: 0.04em; text-transform: uppercase; margin-bottom: 8px; }
+  .metric-val { font-size: 28px; font-weight: 600; line-height: 1; }
+  .metric-sub { font-size: 12px; color: var(--text3); margin-top: 4px; }
+  .val-blue { color: var(--sky); }
+  .val-green { color: var(--green); }
+  .val-amber { color: var(--amber); }
+  .val-red { color: var(--red); }
+
+  /* CARDS */
+  .card { background: var(--surface); border-radius: var(--radius-lg); border: 1px solid var(--border); box-shadow: var(--shadow); }
+  .card-header { padding: 16px 20px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+  .card-title { font-size: 14px; font-weight: 600; color: var(--text); }
+  .card-body { padding: 20px; }
+
+  /* BUTTONS */
+  .btn { display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; border-radius: 8px; font-family: 'DM Sans', sans-serif; font-size: 13px; font-weight: 500; cursor: pointer; border: none; transition: all 0.15s; }
+  .btn-primary { background: var(--sky); color: white; }
+  .btn-primary:hover { background: var(--sky-dark); }
+  .btn-accent { background: var(--accent); color: white; }
+  .btn-accent:hover { background: #E07038; }
+  .btn-ghost { background: transparent; color: var(--text2); border: 1px solid var(--border); }
+  .btn-ghost:hover { background: var(--surface2); }
+  .btn-sm { padding: 5px 12px; font-size: 12px; }
+  .btn-danger { background: var(--red-bg); color: var(--red); border: 1px solid #FFCDD2; }
+  .btn-danger:hover { background: #FFCDD2; }
+
+  /* BADGES */
+  .badge { display: inline-block; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 4px; letter-spacing: 0.03em; }
+  .badge-planned { background: var(--blue-bg); color: var(--blue); }
+  .badge-in-progress { background: var(--amber-bg); color: var(--amber); }
+  .badge-complete { background: var(--green-bg); color: var(--green); }
+  .badge-overdue { background: var(--red-bg); color: var(--red); }
+  .badge-major { background: var(--red-bg); color: var(--red); }
+  .badge-minor { background: var(--amber-bg); color: var(--amber); }
+  .badge-ofi { background: var(--blue-bg); color: var(--blue); }
+  .badge-open { background: var(--amber-bg); color: var(--amber); }
+  .badge-closed { background: var(--green-bg); color: var(--green); }
+  .badge-clause { background: #E3F2FD; color: #0D47A1; font-size: 11px; }
+
+  /* FORMS */
+  .form-group { margin-bottom: 16px; }
+  .form-label { display: block; font-size: 12px; font-weight: 600; color: var(--text2); margin-bottom: 6px; letter-spacing: 0.03em; text-transform: uppercase; }
+  .form-input, .form-select, .form-textarea {
+    width: 100%; padding: 9px 12px; border: 1px solid var(--border); border-radius: 8px;
+    font-family: 'DM Sans', sans-serif; font-size: 14px; color: var(--text);
+    background: var(--surface); outline: none; transition: border-color 0.15s;
+  }
+  .form-input:focus, .form-select:focus, .form-textarea:focus { border-color: var(--sky); box-shadow: 0 0 0 3px rgba(2,136,209,0.1); }
+  .form-textarea { resize: vertical; min-height: 80px; }
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+
+  /* MODAL */
+  .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 200; display: flex; align-items: center; justify-content: center; padding: 20px; opacity: 0; pointer-events: none; transition: opacity 0.2s; }
+  .modal-overlay.open { opacity: 1; pointer-events: all; }
+  .modal { background: var(--surface); border-radius: var(--radius-lg); width: 100%; max-width: 520px; max-height: 90vh; overflow-y: auto; box-shadow: var(--shadow-md); transform: translateY(16px); transition: transform 0.2s; }
+  .modal-overlay.open .modal { transform: translateY(0); }
+  .modal-header { padding: 20px 24px 16px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+  .modal-title { font-size: 16px; font-weight: 600; }
+  .modal-close { width: 28px; height: 28px; border-radius: 6px; background: var(--surface2); border: none; cursor: pointer; font-size: 16px; color: var(--text2); display: flex; align-items: center; justify-content: center; }
+  .modal-body { padding: 20px 24px; }
+  .modal-footer { padding: 16px 24px; border-top: 1px solid var(--border); display: flex; gap: 10px; justify-content: flex-end; }
+
+  /* TABLE */
+  .data-table { width: 100%; border-collapse: collapse; }
+  .data-table th { font-size: 11px; font-weight: 600; color: var(--text3); text-transform: uppercase; letter-spacing: 0.05em; padding: 10px 16px; border-bottom: 1px solid var(--border); text-align: left; background: var(--surface2); }
+  .data-table td { padding: 12px 16px; border-bottom: 1px solid var(--border); font-size: 13px; color: var(--text); vertical-align: middle; }
+  .data-table tr:last-child td { border-bottom: none; }
+  .data-table tr:hover td { background: var(--surface2); }
+  .data-table .actions { display: flex; gap: 6px; }
+
+  /* CHECKLIST */
+  .checklist-item { display: flex; align-items: flex-start; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--border); }
+  .checklist-item:last-child { border-bottom: none; }
+  .chk-box { width: 18px; height: 18px; border: 1.5px solid var(--border); border-radius: 4px; flex-shrink: 0; margin-top: 2px; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.15s; }
+  .chk-box.ok { background: var(--green); border-color: var(--green); }
+  .chk-box.finding { background: var(--red); border-color: var(--red); }
+  .chk-box.na { background: var(--text3); border-color: var(--text3); }
+  .chk-q { font-size: 13px; color: var(--text); line-height: 1.5; margin: 0 0 4px; font-weight: 500; }
+  .chk-evidence { font-size: 12px; color: var(--text3); line-height: 1.4; }
+  .chk-actions { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+  .chk-btn { font-size: 11px; padding: 3px 10px; border-radius: 5px; border: 1px solid var(--border); background: transparent; cursor: pointer; font-family: 'DM Sans', sans-serif; font-weight: 500; color: var(--text2); transition: all 0.12s; }
+  .chk-btn.active-ok { background: var(--green-bg); border-color: var(--green); color: var(--green); }
+  .chk-btn.active-finding { background: var(--red-bg); border-color: var(--red); color: var(--red); }
+  .chk-btn.active-na { background: var(--surface2); border-color: var(--text3); color: var(--text3); }
+
+  /* AI SECTION */
+  .ai-bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .ai-tag { font-size: 11px; background: linear-gradient(135deg, var(--sky-dark), var(--sky)); color: white; padding: 2px 8px; border-radius: 10px; font-weight: 600; letter-spacing: 0.04em; }
+
+  /* PROGRESS */
+  .progress-wrap { background: var(--surface2); border-radius: 4px; height: 6px; }
+  .progress-bar { height: 6px; border-radius: 4px; background: linear-gradient(90deg, var(--sky), var(--accent)); transition: width 0.3s; }
+
+  /* EMPTY STATE */
+  .empty { text-align: center; padding: 48px 20px; color: var(--text3); }
+  .empty-icon { font-size: 40px; margin-bottom: 12px; opacity: 0.4; }
+  .empty p { font-size: 14px; }
+
+  /* FINDINGS PANEL */
+  .findings-panel { background: var(--red-bg); border: 1px solid #FFCDD2; border-radius: var(--radius); padding: 16px; margin-top: 16px; }
+  .findings-panel-title { font-size: 12px; font-weight: 600; color: var(--red); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 10px; }
+  .finding-entry { font-size: 13px; color: #7B1F1F; padding: 6px 0; border-bottom: 1px solid #FFCDD2; }
+  .finding-entry:last-child { border-bottom: none; }
+
+  /* TOAST */
+  .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(80px); background: var(--text); color: white; padding: 10px 20px; border-radius: 8px; font-size: 13px; font-weight: 500; z-index: 999; transition: transform 0.25s; box-shadow: var(--shadow-md); }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+
+  /* LOADING */
+  .loading { display: flex; align-items: center; gap: 8px; color: var(--text3); font-size: 13px; padding: 20px 0; }
+  .spinner { width: 18px; height: 18px; border: 2px solid var(--border); border-top-color: var(--sky); border-radius: 50%; animation: spin 0.7s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* SECTION HEADER */
+  .section-hdr { font-size: 11px; font-weight: 700; color: var(--text3); letter-spacing: 0.07em; text-transform: uppercase; padding: 12px 0 8px; border-bottom: 1px solid var(--border); margin-bottom: 4px; }
+
+  /* CAPA DETAIL */
+  .detail-row { display: flex; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--border); align-items: flex-start; }
+  .detail-row:last-child { border-bottom: none; }
+  .detail-label { font-size: 12px; font-weight: 600; color: var(--text3); width: 130px; flex-shrink: 0; padding-top: 2px; }
+  .detail-val { font-size: 13px; color: var(--text); flex: 1; line-height: 1.5; }
+
+  @media (max-width: 768px) {
+    .metrics { grid-template-columns: repeat(2, 1fr); }
+    .form-row { grid-template-columns: 1fr; }
+    .tabs { overflow-x: auto; padding-bottom: 2px; }
+    .tab { font-size: 12px; padding: 7px 12px; }
+    .data-table th, .data-table td { padding: 10px 12px; font-size: 12px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header class="app-header">
+  <div class="header-inner">
+    <div class="brand">
+      <div class="brand-icon">
+        <svg viewBox="0 0 24 24"><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
+      </div>
+      <div>
+        <div class="brand-name">Audit Planner</div>
+        <div class="brand-sub">Smart Quality Systems</div>
+      </div>
+    </div>
+    <nav class="tabs">
+      <button class="tab active" onclick="showTab('schedule')">Schedule</button>
+      <button class="tab" onclick="showTab('checklist')">AI Checklist</button>
+      <button class="tab" onclick="showTab('findings')">Findings <span class="tab-dot" id="findings-dot" style="display:none"></span></button>
+      <button class="tab" onclick="showTab('capa')">CAPA <span class="tab-dot" id="capa-dot" style="display:none"></span></button>
+    </nav>
+  </div>
+</header>
+
+<!-- MAIN -->
+<main class="main">
+  <!-- METRICS -->
+  <div class="metrics" id="metrics-bar">
+    <div class="metric-card"><div class="metric-label">Audits scheduled</div><div class="metric-val val-blue" id="m-scheduled">0</div><div class="metric-sub">This programme</div></div>
+    <div class="metric-card"><div class="metric-label">Completed</div><div class="metric-val val-green" id="m-complete">0</div><div class="metric-sub">Closed out</div></div>
+    <div class="metric-card"><div class="metric-label">Open findings</div><div class="metric-val val-amber" id="m-findings">0</div><div class="metric-sub">Requiring action</div></div>
+    <div class="metric-card"><div class="metric-label">Overdue CAPAs</div><div class="metric-val val-red" id="m-overdue">0</div><div class="metric-sub">Past due date</div></div>
+  </div>
+
+  <!-- TAB: SCHEDULE -->
+  <div id="tab-schedule">
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">Audit programme</span>
+        <button class="btn btn-primary btn-sm" onclick="openAuditModal()">+ New audit</button>
+      </div>
+      <div id="audit-list-wrap">
+        <div class="empty"><div class="empty-icon">📋</div><p>No audits scheduled yet.<br>Click "New audit" to start your programme.</p></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB: CHECKLIST -->
+  <div id="tab-checklist" style="display:none">
+    <div class="card" style="margin-bottom:16px">
+      <div class="card-header">
+        <div style="display:flex;align-items:center;gap:10px">
+          <span class="card-title">AI checklist generator</span>
+          <span class="ai-tag">AI</span>
+        </div>
+      </div>
+      <div class="card-body">
+        <div class="ai-bar">
+          <select class="form-select" id="cl-clause" style="max-width:260px">
+            <option value="">Select ISO 9001:2015 clause...</option>
+            <option value="4.1">4.1 — Understanding the organisation</option>
+            <option value="4.2">4.2 — Interested parties</option>
+            <option value="5.1">5.1 — Leadership</option>
+            <option value="6.1">6.1 — Risk & opportunities</option>
+            <option value="7.1">7.1 — Resources</option>
+            <option value="7.2" selected>7.2 — Competence</option>
+            <option value="7.5">7.5 — Documented information</option>
+            <option value="8.1">8.1 — Operational planning</option>
+            <option value="8.4">8.4 — External providers</option>
+            <option value="8.5">8.5 — Production & service provision</option>
+            <option value="9.1">9.1 — Monitoring & measurement</option>
+            <option value="9.2">9.2 — Internal audit</option>
+            <option value="10.2">10.2 — Nonconformity & CAPA</option>
+          </select>
+          <select class="form-select" id="cl-area" style="max-width:220px">
+            <option value="">Select area / department...</option>
+            <option value="Manufacturing floor">Manufacturing floor</option>
+            <option value="Quality lab">Quality lab</option>
+            <option value="HR department">HR department</option>
+            <option value="Procurement">Procurement</option>
+            <option value="Warehouse & logistics">Warehouse & logistics</option>
+            <option value="Engineering">Engineering</option>
+            <option value="Customer service">Customer service</option>
+            <option value="Top management">Top management</option>
+          </select>
+          <select class="form-select" id="cl-audit" style="max-width:200px">
+            <option value="">Link to audit (optional)...</option>
+          </select>
+          <button class="btn btn-accent" onclick="generateChecklist()" id="gen-btn">Generate checklist</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" id="checklist-card" style="display:none">
+      <div class="card-header">
+        <div>
+          <div class="card-title" id="checklist-title">Checklist</div>
+          <div style="font-size:12px;color:var(--text3);margin-top:2px" id="checklist-meta"></div>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px">
+          <span id="chk-progress-label" style="font-size:12px;color:var(--text3)">0 / 0</span>
+          <button class="btn btn-ghost btn-sm" onclick="saveChecklistFindings()">Save findings</button>
+        </div>
+      </div>
+      <div class="card-body">
+        <div class="progress-wrap" style="margin-bottom:16px"><div class="progress-bar" id="chk-progress" style="width:0%"></div></div>
+        <div id="checklist-body"></div>
+        <div id="chk-findings-panel" style="display:none"></div>
+      </div>
+    </div>
+
+    <div id="cl-loading" style="display:none" class="card"><div class="card-body"><div class="loading"><div class="spinner"></div>Generating checklist with AI...</div></div></div>
+  </div>
+
+  <!-- TAB: FINDINGS -->
+  <div id="tab-findings" style="display:none">
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">Findings register</span>
+        <button class="btn btn-primary btn-sm" onclick="openFindingModal()">+ Log finding</button>
+      </div>
+      <div id="findings-list-wrap">
+        <div class="empty"><div class="empty-icon">🔍</div><p>No findings logged yet.</p></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB: CAPA -->
+  <div id="tab-capa" style="display:none">
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">CAPA tracker</span>
+        <button class="btn btn-primary btn-sm" onclick="openCapaModal()">+ New CAPA</button>
+      </div>
+      <div id="capa-list-wrap">
+        <div class="empty"><div class="empty-icon">🔧</div><p>No CAPAs raised yet.</p></div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<!-- MODAL: NEW AUDIT -->
+<div class="modal-overlay" id="audit-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title" id="audit-modal-title">New audit</span>
+      <button class="modal-close" onclick="closeModal('audit-modal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Clause</label>
+          <select class="form-select" id="a-clause">
+            <option value="4.1">4.1 — Understanding the organisation</option>
+            <option value="4.2">4.2 — Interested parties</option>
+            <option value="5.1">5.1 — Leadership</option>
+            <option value="6.1">6.1 — Risk & opportunities</option>
+            <option value="7.1">7.1 — Resources</option>
+            <option value="7.2">7.2 — Competence</option>
+            <option value="7.5">7.5 — Documented information</option>
+            <option value="8.1">8.1 — Operational planning</option>
+            <option value="8.4">8.4 — External providers</option>
+            <option value="8.5">8.5 — Production & service provision</option>
+            <option value="9.1">9.1 — Monitoring & measurement</option>
+            <option value="9.2">9.2 — Internal audit</option>
+            <option value="10.2">10.2 — Nonconformity & CAPA</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Department / Area</label>
+          <select class="form-select" id="a-dept">
+            <option value="Manufacturing floor">Manufacturing floor</option>
+            <option value="Quality lab">Quality lab</option>
+            <option value="HR department">HR department</option>
+            <option value="Procurement">Procurement</option>
+            <option value="Warehouse & logistics">Warehouse & logistics</option>
+            <option value="Engineering">Engineering</option>
+            <option value="Customer service">Customer service</option>
+            <option value="Top management">Top management</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Audit title</label>
+        <input class="form-input" id="a-title" placeholder="e.g. Competence audit — Q2 2026">
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Lead auditor</label>
+          <input class="form-input" id="a-auditor" placeholder="Name">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Scheduled date</label>
+          <input class="form-input" type="date" id="a-date">
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Status</label>
+        <select class="form-select" id="a-status">
+          <option value="planned">Planned</option>
+          <option value="in-progress">In progress</option>
+          <option value="complete">Complete</option>
+          <option value="overdue">Overdue</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Notes</label>
+        <textarea class="form-textarea" id="a-notes" placeholder="Scope, objectives, or other notes..."></textarea>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('audit-modal')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveAudit()" id="audit-save-btn">Save audit</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: NEW FINDING -->
+<div class="modal-overlay" id="finding-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title">Log finding</span>
+      <button class="modal-close" onclick="closeModal('finding-modal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Severity</label>
+          <select class="form-select" id="f-severity">
+            <option value="major">Major NC</option>
+            <option value="minor">Minor NC</option>
+            <option value="ofi">OFI</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Clause</label>
+          <select class="form-select" id="f-clause">
+            <option value="7.2">7.2 — Competence</option>
+            <option value="7.5">7.5 — Documented information</option>
+            <option value="8.4">8.4 — External providers</option>
+            <option value="8.5">8.5 — Production</option>
+            <option value="9.1">9.1 — Monitoring</option>
+            <option value="10.2">10.2 — CAPA</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Finding description</label>
+        <textarea class="form-textarea" id="f-desc" placeholder="Describe the nonconformance or observation..."></textarea>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Linked audit</label>
+          <select class="form-select" id="f-audit">
+            <option value="">— None —</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Date found</label>
+          <input class="form-input" type="date" id="f-date">
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Auditor / reporter</label>
+        <input class="form-input" id="f-auditor" placeholder="Name">
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('finding-modal')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveFinding()">Save finding</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: NEW CAPA -->
+<div class="modal-overlay" id="capa-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title" id="capa-modal-title">New CAPA</span>
+      <button class="modal-close" onclick="closeModal('capa-modal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label class="form-label">CAPA title</label>
+        <input class="form-input" id="c-title" placeholder="Short description of corrective action">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Root cause</label>
+        <textarea class="form-textarea" id="c-rootcause" placeholder="What is the underlying root cause?"></textarea>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Action plan</label>
+        <textarea class="form-textarea" id="c-action" placeholder="What corrective actions will be taken?"></textarea>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Responsible person</label>
+          <input class="form-input" id="c-owner" placeholder="Name">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Target due date</label>
+          <input class="form-input" type="date" id="c-due">
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Linked finding</label>
+          <select class="form-select" id="c-finding">
+            <option value="">— None —</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Status</label>
+          <select class="form-select" id="c-status">
+            <option value="open">Open</option>
+            <option value="in-progress">In progress</option>
+            <option value="closed">Closed</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Effectiveness review notes</label>
+        <textarea class="form-textarea" id="c-effectiveness" placeholder="Notes on whether the action was effective..."></textarea>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('capa-modal')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveCapa()" id="capa-save-btn">Save CAPA</button>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ── FIREBASE CONFIG ──────────────────────────────────────────────
+const FB_CONFIG = {
+  apiKey: "AIzaSyCFRABQo4zRd4V9v3R0gmhkwlYVO-NXc2M",
+  authDomain: "sqs-audit-planner.firebaseapp.com",
+  projectId: "sqs-audit-planner",
+  storageBucket: "sqs-audit-planner.firebasestorage.app",
+  messagingSenderId: "6304578​61891",
+  appId: "1:630457861891:web:df5f61648e1b0581a58b36"
+};
+
+let db = null;
+let useFirebase = false;
+
+try {
+  firebase.initializeApp(FB_CONFIG);
+  db = firebase.firestore();
+  useFirebase = FB_CONFIG.projectId !== "YOUR_PROJECT_ID";
+} catch(e) { useFirebase = false; }
+
+// ── LOCAL STATE ──────────────────────────────────────────────────
+let audits = [];
+let findings = [];
+let capas = [];
+let editingAuditId = null;
+let editingCapaId = null;
+let checklistItems = {};
+let currentClauseCtx = "";
+let currentAreaCtx = "";
+let currentAuditCtx = "";
+
+// ── STORAGE ──────────────────────────────────────────────────────
+async function loadAll() {
+  if (useFirebase) {
+    const [aSnap, fSnap, cSnap] = await Promise.all([
+      db.collection("sqs_audits").orderBy("createdAt","desc").get(),
+      db.collection("sqs_findings").orderBy("createdAt","desc").get(),
+      db.collection("sqs_capas").orderBy("createdAt","desc").get()
+    ]);
+    audits = aSnap.docs.map(d => ({id:d.id,...d.data()}));
+    findings = fSnap.docs.map(d => ({id:d.id,...d.data()}));
+    capas = cSnap.docs.map(d => ({id:d.id,...d.data()}));
+  } else {
+    audits = JSON.parse(localStorage.getItem("sqs_audits")||"[]");
+    findings = JSON.parse(localStorage.getItem("sqs_findings")||"[]");
+    capas = JSON.parse(localStorage.getItem("sqs_capas")||"[]");
+  }
+  renderAll();
+}
+
+function saveLocal() {
+  localStorage.setItem("sqs_audits", JSON.stringify(audits));
+  localStorage.setItem("sqs_findings", JSON.stringify(findings));
+  localStorage.setItem("sqs_capas", JSON.stringify(capas));
+}
+
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2,6); }
+
+// ── TABS ─────────────────────────────────────────────────────────
+function showTab(name) {
+  ["schedule","checklist","findings","capa"].forEach(t => {
+    document.getElementById("tab-"+t).style.display = t===name ? "block" : "none";
+  });
+  document.querySelectorAll(".tab").forEach((el,i) => {
+    const names = ["schedule","checklist","findings","capa"];
+    el.classList.toggle("active", names[i]===name);
+  });
+}
+
+// ── MODALS ───────────────────────────────────────────────────────
+function openModal(id) { document.getElementById(id).classList.add("open"); }
+function closeModal(id) { document.getElementById(id).classList.remove("open"); }
+
+// ── TOAST ────────────────────────────────────────────────────────
+function toast(msg) {
+  const t = document.getElementById("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  setTimeout(() => t.classList.remove("show"), 2500);
+}
+
+// ── METRICS ──────────────────────────────────────────────────────
+function updateMetrics() {
+  document.getElementById("m-scheduled").textContent = audits.length;
+  document.getElementById("m-complete").textContent = audits.filter(a=>a.status==="complete").length;
+  document.getElementById("m-findings").textContent = findings.filter(f=>f.status!=="closed").length;
+  const today = new Date().toISOString().slice(0,10);
+  const overdue = capas.filter(c => c.status!=="closed" && c.due && c.due < today).length;
+  document.getElementById("m-overdue").textContent = overdue;
+  document.getElementById("findings-dot").style.display = findings.filter(f=>f.status!=="closed").length > 0 ? "inline-block" : "none";
+  document.getElementById("capa-dot").style.display = overdue > 0 ? "inline-block" : "none";
+}
+
+// ── AUDIT SELECT SYNC ─────────────────────────────────────────────
+function syncAuditSelects() {
+  const opts = `<option value="">— None —</option>` + audits.map(a=>`<option value="${a.id}">${a.title||a.clause+" — "+a.dept}</option>`).join("");
+  document.getElementById("f-audit").innerHTML = opts;
+  document.getElementById("c-finding").innerHTML = `<option value="">— None —</option>` + findings.map(f=>`<option value="${f.id}">${f.ref} — ${f.desc.slice(0,40)}</option>`).join("");
+  const clOpts = `<option value="">Link to audit (optional)...</option>` + audits.map(a=>`<option value="${a.id}">${a.title||a.clause+" — "+a.dept}</option>`).join("");
+  document.getElementById("cl-audit").innerHTML = clOpts;
+}
+
+// ── AUDIT MODULE ─────────────────────────────────────────────────
+function openAuditModal(id) {
+  editingAuditId = id || null;
+  document.getElementById("audit-modal-title").textContent = id ? "Edit audit" : "New audit";
+  document.getElementById("audit-save-btn").textContent = id ? "Update" : "Save audit";
+  if (id) {
+    const a = audits.find(x=>x.id===id);
+    if (a) {
+      document.getElementById("a-clause").value = a.clause;
+      document.getElementById("a-dept").value = a.dept;
+      document.getElementById("a-title").value = a.title||"";
+      document.getElementById("a-auditor").value = a.auditor||"";
+      document.getElementById("a-date").value = a.date||"";
+      document.getElementById("a-status").value = a.status||"planned";
+      document.getElementById("a-notes").value = a.notes||"";
+    }
+  } else {
+    ["a-title","a-auditor","a-date","a-notes"].forEach(f=>document.getElementById(f).value="");
+    document.getElementById("a-status").value="planned";
+  }
+  openModal("audit-modal");
+}
+
+async function saveAudit() {
+  const obj = {
+    clause: document.getElementById("a-clause").value,
+    dept: document.getElementById("a-dept").value,
+    title: document.getElementById("a-title").value || document.getElementById("a-clause").value + " — " + document.getElementById("a-dept").value,
+    auditor: document.getElementById("a-auditor").value,
+    date: document.getElementById("a-date").value,
+    status: document.getElementById("a-status").value,
+    notes: document.getElementById("a-notes").value,
+    createdAt: Date.now()
+  };
+  if (editingAuditId) {
+    if (useFirebase) await db.collection("sqs_audits").doc(editingAuditId).update(obj);
+    audits = audits.map(a=>a.id===editingAuditId?{...a,...obj}:a);
+  } else {
+    obj.id = uid();
+    if (useFirebase) await db.collection("sqs_audits").doc(obj.id).set(obj);
+    audits.unshift(obj);
+  }
+  saveLocal(); closeModal("audit-modal"); renderAll(); toast("Audit saved");
+}
+
+async function deleteAudit(id) {
+  if (!confirm("Delete this audit?")) return;
+  if (useFirebase) await db.collection("sqs_audits").doc(id).delete();
+  audits = audits.filter(a=>a.id!==id);
+  saveLocal(); renderAll(); toast("Audit deleted");
+}
+
+function renderAudits() {
+  const wrap = document.getElementById("audit-list-wrap");
+  if (!audits.length) { wrap.innerHTML = '<div class="empty"><div class="empty-icon">📋</div><p>No audits scheduled yet.<br>Click "New audit" to start your programme.</p></div>'; return; }
+  const badges = {planned:"badge-planned",["in-progress"]:"badge-in-progress",complete:"badge-complete",overdue:"badge-overdue"};
+  wrap.innerHTML = `<table class="data-table">
+    <thead><tr><th>Ref</th><th>Title</th><th>Clause</th><th>Area</th><th>Auditor</th><th>Date</th><th>Status</th><th></th></tr></thead>
+    <tbody>${audits.map((a,i)=>`<tr>
+      <td style="color:var(--text3);font-size:12px">A-${String(i+1).padStart(3,"0")}</td>
+      <td style="font-weight:500">${a.title||"—"}</td>
+      <td><span class="badge badge-clause">${a.clause}</span></td>
+      <td>${a.dept||"—"}</td>
+      <td>${a.auditor||"—"}</td>
+      <td>${a.date||"—"}</td>
+      <td><span class="badge ${badges[a.status]||"badge-planned"}">${a.status||"planned"}</span></td>
+      <td><div class="actions">
+        <button class="btn btn-ghost btn-sm" onclick="openAuditModal('${a.id}')">Edit</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteAudit('${a.id}')">Delete</button>
+      </div></td>
+    </tr>`).join("")}</tbody>
+  </table>`;
+}
+
+// ── AI CHECKLIST ─────────────────────────────────────────────────
+const CLAUDE_MODEL = "claude-sonnet-4-20250514";
+
+async function generateChecklist() {
+  const clause = document.getElementById("cl-clause").value;
+  const area = document.getElementById("cl-area").value;
+  if (!clause || !area) { toast("Please select a clause and area"); return; }
+
+  currentClauseCtx = clause;
+  currentAreaCtx = area;
+  currentAuditCtx = document.getElementById("cl-audit").value;
+  checklistItems = {};
+
+  document.getElementById("checklist-card").style.display = "none";
+  document.getElementById("cl-loading").style.display = "block";
+  document.getElementById("gen-btn").disabled = true;
+
+  const prompt = `You are an ISO 9001:2015 internal audit expert. Generate a practical audit checklist for Clause ${clause} in a ${area} environment.
+
+Return ONLY valid JSON in this exact format, no markdown, no preamble:
+{
+  "title": "Clause ${clause} — [clause name]",
+  "sections": [
+    {
+      "title": "Section heading (sub-clause reference)",
+      "items": [
+        {
+          "id": "unique_id",
+          "question": "Audit question the auditor asks",
+          "evidence": "What evidence/documents to look for"
+        }
+      ]
+    }
+  ]
+}
+
+Requirements:
+- 3-4 sections matching the sub-clauses of Clause ${clause}
+- 3-5 items per section
+- Questions must be specific to ${area} context
+- Evidence prompts must name actual document types relevant to ${area}
+- Professional quality suitable for a certified internal auditor`;
+
+  try {
+    const res = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: {"Content-Type":"application/json"},
+      body: JSON.stringify({ model: CLAUDE_MODEL, max_tokens: 1500, messages: [{role:"user",content:prompt}] })
+    });
+    const data = await res.json();
+    const text = data.content.map(c=>c.text||"").join("").replace(/```json|```/g,"").trim();
+    const parsed = JSON.parse(text);
+    renderChecklist(parsed, clause, area);
+  } catch(e) {
+    toast("AI generation failed — check API key or network");
+    console.error(e);
+  }
+  document.getElementById("cl-loading").style.display = "none";
+  document.getElementById("gen-btn").disabled = false;
+}
+
+function renderChecklist(data, clause, area) {
+  document.getElementById("checklist-title").textContent = data.title || "Checklist";
+  document.getElementById("checklist-meta").textContent = `Clause ${clause} · ${area} · Generated by AI`;
+  const body = document.getElementById("checklist-body");
+  let html = "";
+  data.sections.forEach(sec => {
+    html += `<div class="section-hdr">${sec.title}</div>`;
+    sec.items.forEach(item => {
+      checklistItems[item.id] = {q: item.question, evidence: item.evidence, state: null};
+      html += `<div class="checklist-item" id="ci-${item.id}">
+        <div class="chk-box" id="chkb-${item.id}"></div>
+        <div style="flex:1">
+          <p class="chk-q">${item.question}</p>
+          <p class="chk-evidence">${item.evidence}</p>
+          <div class="chk-actions">
+            <button class="chk-btn" id="cb-ok-${item.id}" onclick="setChk('${item.id}','ok')">Conforms</button>
+            <button class="chk-btn" id="cb-finding-${item.id}" onclick="setChk('${item.id}','finding')">Finding</button>
+            <button class="chk-btn" id="cb-na-${item.id}" onclick="setChk('${item.id}','na')">N/A</button>
+          </div>
+        </div>
+      </div>`;
+    });
+  });
+  body.innerHTML = html;
+  document.getElementById("chk-findings-panel").style.display = "none";
+  updateChkProgress();
+  document.getElementById("checklist-card").style.display = "block";
+}
+
+function setChk(id, state) {
+  checklistItems[id].state = state;
+  const box = document.getElementById("chkb-"+id);
+  box.className = "chk-box " + (state==="ok"||state==="na" ? "ok" : state==="finding" ? "finding" : "");
+  if (state==="na") box.className = "chk-box na";
+  box.innerHTML = `<svg width="10" height="10" viewBox="0 0 10 10"><polyline points="2,5 4,7 8,3" fill="none" stroke="white" stroke-width="1.5"/></svg>`;
+  ["ok","finding","na"].forEach(s => {
+    const btn = document.getElementById("cb-"+s+"-"+id);
+    if (!btn) return;
+    btn.className = "chk-btn" + (state===s ? " active-"+s : "");
+  });
+  updateChkProgress();
+  updateFindingsPanel();
+}
+
+function updateChkProgress() {
+  const total = Object.keys(checklistItems).length;
+  const done = Object.values(checklistItems).filter(i=>i.state).length;
+  const pct = total ? Math.round((done/total)*100) : 0;
+  document.getElementById("chk-progress").style.width = pct+"%";
+  document.getElementById("chk-progress-label").textContent = done+" / "+total;
+}
+
+function updateFindingsPanel() {
+  const panel = document.getElementById("chk-findings-panel");
+  const found = Object.entries(checklistItems).filter(([,v])=>v.state==="finding");
+  if (!found.length) { panel.style.display = "none"; return; }
+  panel.style.display = "block";
+  panel.innerHTML = `<div class="findings-panel">
+    <div class="findings-panel-title">Findings raised (${found.length})</div>
+    ${found.map(([id,v],i)=>`<div class="finding-entry">F-${String(i+1).padStart(3,"0")} &nbsp; ${v.q}</div>`).join("")}
+  </div>`;
+}
+
+async function saveChecklistFindings() {
+  const found = Object.entries(checklistItems).filter(([,v])=>v.state==="finding");
+  if (!found.length) { toast("No findings to save"); return; }
+  const auditId = currentAuditCtx;
+  const today = new Date().getFullYear()+"-"+String(new Date().getMonth()+1).padStart(2,"0")+"-"+String(new Date().getDate()).padStart(2,"0");
+  for (const [id,v] of found) {
+    const obj = {
+      id: uid(),
+      ref: "F-" + String(findings.length+1).padStart(3,"0"),
+      desc: v.q,
+      clause: currentClauseCtx,
+      area: currentAreaCtx,
+      severity: "minor",
+      status: "open",
+      auditId: auditId || "",
+      date: today,
+      auditor: "",
+      createdAt: Date.now()
+    };
+    if (useFirebase) await db.collection("sqs_findings").doc(obj.id).set(obj);
+    findings.unshift(obj);
+  }
+  saveLocal(); renderAll();
+  toast(found.length+" finding(s) saved to register");
+  showTab("findings");
+}
+
+// ── FINDINGS MODULE ───────────────────────────────────────────────
+function openFindingModal() {
+  ["f-desc","f-auditor"].forEach(f=>document.getElementById(f).value="");
+  document.getElementById("f-date").value = new Date().toISOString().slice(0,10);
+  syncAuditSelects();
+  openModal("finding-modal");
+}
+
+async function saveFinding() {
+  const desc = document.getElementById("f-desc").value.trim();
+  if (!desc) { toast("Please enter a description"); return; }
+  const obj = {
+    id: uid(),
+    ref: "F-" + String(findings.length+1).padStart(3,"0"),
+    desc,
+    severity: document.getElementById("f-severity").value,
+    clause: document.getElementById("f-clause").value,
+    auditId: document.getElementById("f-audit").value,
+    date: document.getElementById("f-date").value,
+    auditor: document.getElementById("f-auditor").value,
+    status: "open",
+    createdAt: Date.now()
+  };
+  if (useFirebase) await db.collection("sqs_findings").doc(obj.id).set(obj);
+  findings.unshift(obj);
+  saveLocal(); closeModal("finding-modal"); renderAll(); toast("Finding logged");
+}
+
+async function deleteFinding(id) {
+  if (!confirm("Delete this finding?")) return;
+  if (useFirebase) await db.collection("sqs_findings").doc(id).delete();
+  findings = findings.filter(f=>f.id!==id);
+  saveLocal(); renderAll(); toast("Finding deleted");
+}
+
+async function raiseCapa(findingId) {
+  const f = findings.find(x=>x.id===findingId);
+  if (!f) return;
+  syncAuditSelects();
+  document.getElementById("c-title").value = "CAPA for " + f.ref + " — " + f.desc.slice(0,50);
+  document.getElementById("c-rootcause").value = "";
+  document.getElementById("c-action").value = "";
+  document.getElementById("c-owner").value = "";
+  document.getElementById("c-due").value = "";
+  document.getElementById("c-status").value = "open";
+  document.getElementById("c-effectiveness").value = "";
+  document.getElementById("c-finding").value = findingId;
+  document.getElementById("capa-modal-title").textContent = "New CAPA from " + f.ref;
+  editingCapaId = null;
+  openModal("capa-modal");
+  showTab("capa");
+}
+
+function renderFindings() {
+  const wrap = document.getElementById("findings-list-wrap");
+  if (!findings.length) { wrap.innerHTML = '<div class="empty"><div class="empty-icon">🔍</div><p>No findings logged yet.</p></div>'; return; }
+  const sev = {major:"badge-major",minor:"badge-minor",ofi:"badge-ofi"};
+  const sta = {open:"badge-open",closed:"badge-closed"};
+  wrap.innerHTML = `<table class="data-table">
+    <thead><tr><th>Ref</th><th>Description</th><th>Clause</th><th>Severity</th><th>Date</th><th>Status</th><th></th></tr></thead>
+    <tbody>${findings.map(f=>`<tr>
+      <td style="font-weight:500;white-space:nowrap">${f.ref}</td>
+      <td style="max-width:280px">${f.desc}</td>
+      <td><span class="badge badge-clause">${f.clause}</span></td>
+      <td><span class="badge ${sev[f.severity]||"badge-minor"}">${f.severity||"minor"}</span></td>
+      <td>${f.date||"—"}</td>
+      <td><span class="badge ${sta[f.status]||"badge-open"}">${f.status||"open"}</span></td>
+      <td><div class="actions">
+        <button class="btn btn-ghost btn-sm" onclick="raiseCapa('${f.id}')">Raise CAPA</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteFinding('${f.id}')">Delete</button>
+      </div></td>
+    </tr>`).join("")}</tbody>
+  </table>`;
+}
+
+// ── CAPA MODULE ───────────────────────────────────────────────────
+function openCapaModal(id) {
+  editingCapaId = id || null;
+  syncAuditSelects();
+  document.getElementById("capa-modal-title").textContent = id ? "Edit CAPA" : "New CAPA";
+  document.getElementById("capa-save-btn").textContent = id ? "Update" : "Save CAPA";
+  if (id) {
+    const c = capas.find(x=>x.id===id);
+    if (c) {
+      document.getElementById("c-title").value = c.title||"";
+      document.getElementById("c-rootcause").value = c.rootcause||"";
+      document.getElementById("c-action").value = c.action||"";
+      document.getElementById("c-owner").value = c.owner||"";
+      document.getElementById("c-due").value = c.due||"";
+      document.getElementById("c-finding").value = c.findingId||"";
+      document.getElementById("c-status").value = c.status||"open";
+      document.getElementById("c-effectiveness").value = c.effectiveness||"";
+    }
+  } else {
+    ["c-title","c-rootcause","c-action","c-owner","c-due","c-effectiveness"].forEach(f=>document.getElementById(f).value="");
+    document.getElementById("c-status").value="open";
+  }
+  openModal("capa-modal");
+}
+
+async function saveCapa() {
+  const title = document.getElementById("c-title").value.trim();
+  if (!title) { toast("Please enter a CAPA title"); return; }
+  const obj = {
+    title,
+    rootcause: document.getElementById("c-rootcause").value,
+    action: document.getElementById("c-action").value,
+    owner: document.getElementById("c-owner").value,
+    due: document.getElementById("c-due").value,
+    findingId: document.getElementById("c-finding").value,
+    status: document.getElementById("c-status").value,
+    effectiveness: document.getElementById("c-effectiveness").value,
+    createdAt: Date.now()
+  };
+  if (editingCapaId) {
+    if (useFirebase) await db.collection("sqs_capas").doc(editingCapaId).update(obj);
+    capas = capas.map(c=>c.id===editingCapaId?{...c,...obj}:c);
+  } else {
+    obj.id = uid();
+    obj.ref = "CAPA-" + String(capas.length+1).padStart(3,"0");
+    if (useFirebase) await db.collection("sqs_capas").doc(obj.id).set(obj);
+    capas.unshift(obj);
+  }
+  saveLocal(); closeModal("capa-modal"); renderAll(); toast("CAPA saved");
+}
+
+async function deleteCapa(id) {
+  if (!confirm("Delete this CAPA?")) return;
+  if (useFirebase) await db.collection("sqs_capas").doc(id).delete();
+  capas = capas.filter(c=>c.id!==id);
+  saveLocal(); renderAll(); toast("CAPA deleted");
+}
+
+function renderCapas() {
+  const wrap = document.getElementById("capa-list-wrap");
+  if (!capas.length) { wrap.innerHTML = '<div class="empty"><div class="empty-icon">🔧</div><p>No CAPAs raised yet.</p></div>'; return; }
+  const today = new Date().toISOString().slice(0,10);
+  const sta = {open:"badge-open","in-progress":"badge-in-progress",closed:"badge-closed"};
+  wrap.innerHTML = `<table class="data-table">
+    <thead><tr><th>Ref</th><th>Title</th><th>Owner</th><th>Due date</th><th>Status</th><th></th></tr></thead>
+    <tbody>${capas.map(c=>{
+      const isOverdue = c.status!=="closed" && c.due && c.due < today;
+      return `<tr>
+        <td style="font-weight:500;white-space:nowrap">${c.ref||"—"}</td>
+        <td style="max-width:300px">${c.title}</td>
+        <td>${c.owner||"—"}</td>
+        <td style="color:${isOverdue?"var(--red)":"inherit"};font-weight:${isOverdue?"600":"400"}">${c.due||"—"}${isOverdue?" ⚠":""}
+        </td>
+        <td><span class="badge ${sta[c.status]||"badge-open"}">${c.status||"open"}</span></td>
+        <td><div class="actions">
+          <button class="btn btn-ghost btn-sm" onclick="openCapaModal('${c.id}')">Edit</button>
+          <button class="btn btn-danger btn-sm" onclick="deleteCapa('${c.id}')">Delete</button>
+        </div></td>
+      </tr>`;
+    }).join("")}</tbody>
+  </table>`;
+}
+
+// ── RENDER ALL ────────────────────────────────────────────────────
+function renderAll() {
+  renderAudits();
+  renderFindings();
+  renderCapas();
+  updateMetrics();
+  syncAuditSelects();
+}
+
+// ── INIT ──────────────────────────────────────────────────────────
+loadAll();
+</script>
+</body>
+</html>
